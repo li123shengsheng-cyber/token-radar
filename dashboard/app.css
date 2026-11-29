@@ -1,5 +1,5 @@
-/* Token Radar's theme. A deep green on a pale canvas, one accent, two radii, two families;
-   everything else is spacing, a hairline and a type step. */
+/* Token Radar's theme. Deep green on a pale canvas, one accent, two radii,
+   two type families; everything else is spacing, a hairline and a type step. */
 :root {
   --canvas: #eef2ef;
   --surface: #ffffff;
@@ -117,6 +117,10 @@ tbody tr[data-selected="true"] { background: var(--accent-soft); }
 
 .model { margin-top: var(--step-4); padding: var(--step-5); display: grid; gap: var(--step-3); }
 .formula { font-family: var(--font-num); font-size: 13px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.calib { width: 100%; font-size: 13px; }
+.calib th, .calib td { padding: var(--step-1) var(--step-2); }
+.calib th:first-child, .calib td:first-child { padding-left: 0; }
+.calib .num { font-size: 13px; }
 .empty { padding: var(--step-7) var(--step-5); text-align: center; display: grid; gap: var(--step-3); justify-items: center; }
 .empty p { color: var(--muted); }
 .button { min-height: 36px; padding: 0 var(--step-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }

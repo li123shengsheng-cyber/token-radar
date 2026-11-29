@@ -1,28 +1,20 @@
 // Token Radar — the entrypoint. Node 22, standard library only.
 //
-// What a run does: read the sealed snapshot (a file, or a directory holding
-// snapshot.json), score every pre-token protocol with the model in lib/model.ts,
-// and lay out the hand-in under the output directory: board.json, data.js, a copy
-// of dashboard/ and screenshots/, and dossier.json built by the vendored
-// make.fun library. The same snapshot always produces the same bytes.
+// A run reads the sealed snapshot (a file, or a directory holding
+// snapshot.json), scores every pre-token protocol with the radar-3 model in
+// lib/model.ts, and lays out the hand-in under the output directory:
+// board.json, data.js, a copy of dashboard/ and screenshots/, and dossier.json
+// built by the vendored make.fun library. The same snapshot always produces
+// the same bytes.
 //
 // Outside the grader's container, the output directory is MAKEFUN_OUTPUT_DIR:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input path/to/snapshot.json
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {
-  fileURLToPath,
-} from 'node:url';
-import {
-  boardIssue,
-  buildRadar,
-  dataScript,
-  parseSnapshot,
-} from './lib/model.ts';
-import {
-  buildDossier,
-} from './vendor/makefun-board.ts';
+import { fileURLToPath } from 'node:url';
+import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { buildDossier } from './vendor/makefun-board.ts';
 
 // Where this file lives, so the dashboard and the screenshots can be found.
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
@@ -130,6 +122,9 @@ function main(): void {
       ' rows scored (' + onWatchlist + ' watchlist, ' + scored.radar.early_size +
       ' early, ' + scored.radar.set_aside_size + ' pre-token set aside, ' +
       scored.radar.live_size + ' live set aside)',
+    'token radar: market median market-cap-per-TVL x' + scored.radar.calibration.market_median +
+      ', ' + scored.radar.calibration.multiples.filter((m) => m.category_median !== null).length +
+      ' categories priced by their own median',
     'token radar: wrote ' + path.join(outDir, 'board.json') + ', ' +
       path.join(outDir, 'data.js') + ', ' + path.join(outDir, 'dashboard') +
       ' (3 files), ' + path.join(outDir, 'screenshots') + ' (' + shots.length +

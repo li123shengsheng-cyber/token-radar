@@ -32,7 +32,12 @@
   };
   const mult = (n) => 'x' + n.toFixed(2);
 
-  // The model in one function: TVL x base multiple x growth x maturity x breadth.
+  // The model in one function: TVL x the row's calibrated base multiple x growth
+  // x maturity x breadth. The base multiple is the market's own median
+  // market-cap-per-TVL for the row's category, read off the snapshot's
+  // live-token protocols; a category with too few live protocols falls back to
+  // the whole-market median. Seven-day moves beyond fifty per cent either way
+  // are treated as noise, not value.
   const recompute = (row, model) => {
     const change = row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d;
     const growth = Math.min(model.growth_cap, Math.max(model.growth_floor, change));
@@ -41,7 +46,7 @@
     const maturity = model.maturity_floor + (Math.min(Math.max(years, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
     const chainCount = row.chains ? row.chains.length : 0;
     const breadth = 1 + model.breadth_per_chain * Math.min(Math.max(chainCount - 1, 0), model.breadth_max_chains);
-    return Math.max(1, Math.round(row.tvl_usd * model.base_multiple * growthFactor * maturity * breadth));
+    return Math.max(1, Math.round(row.tvl_usd * row.base_multiple * growthFactor * maturity * breadth));
   };
 
   // Build an element: opts.c is the class, opts.t the text, opts.h raw HTML, opts.a the
@@ -341,12 +346,25 @@
 
   const formulaPanel = () => {
     const m = DATA.model;
-    const formula = 'implied = round( tvl_usd x ' + m.base_multiple + ' x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x (1 + ' + m.breadth_per_chain + ' x min(chains - 1, ' + m.breadth_max_chains + ')) )';
+    const c = DATA.calibration || { market_median: 0, multiples: [] };
+    const formula = 'implied = round( tvl_usd x base(category) x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x (1 + ' + m.breadth_per_chain + ' x min(chains - 1, ' + m.breadth_max_chains + ')) )';
+    const priced = (c.multiples || []).filter((x) => x.category_median !== null);
+    const calibRows = priced.map((x) => tag('tr', null, [
+      tag('td', { t: x.category }),
+      tag('td', { c: 'num', t: String(x.live_count) }),
+      tag('td', { c: 'num', t: 'x' + x.category_median.toFixed(2) }),
+      tag('td', { c: 'num', t: 'x' + x.base.toFixed(2) }),
+    ]));
     return tag('section', { c: 'panel model' }, [
       tag('h2', { t: 'How implied value is computed' }),
       tag('p', { c: 'sub', t: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       tag('div', { c: 'formula' }, formula),
-      tag('p', { c: 'sub', t: 'TVL is the economy a token would price; seven-day growth is momentum; age with no token is maturity, the time since the protocol was first listed, with an unlisted age counted as ' + m.unknown_age_days + ' days; chain count is breadth, how many chains the protocol reaches. The board leaves out bridged, staked and wrapped products, versioned pools and exchange products, because those are not launches waiting to happen.' }),
+      tag('p', { c: 'sub', t: 'The base multiple is not chosen by hand: it is the market\'s own median market-cap-per-TVL, read off the snapshot\'s live-token protocols. The whole-market median is x' + c.market_median.toFixed(2) + '. A category with at least ' + (c.min_live || 5) + ' live protocols is priced by its own median, shrunk toward the market median; every other category uses the market median. TVL is the economy a token would price; seven-day growth is momentum, with moves beyond fifty per cent either way treated as noise; age with no token is maturity, the time since the protocol was first listed, with an unlisted age counted as ' + m.unknown_age_days + ' days; chain count is breadth, how many chains the protocol reaches. The board leaves out bridged, staked and wrapped products, versioned pools and exchange products, because those are not launches waiting to happen.' }),
+      calibRows.length ? tag('table', { c: 'calib' }, [
+        tag('caption', { c: 'sub', t: 'Calibrated multiples: the categories priced by their own live protocols.' }),
+        tag('thead', null, [tag('tr', null, ['Category', 'Live priced', 'Category median', 'Multiple used'].map((h) => tag('th', { a: { scope: 'col' }, t: h })))]),
+        tag('tbody', null, calibRows),
+      ]) : null,
     ]);
   };
 
@@ -371,6 +389,7 @@
     ]));
     const equation = [
       ['TVL', money(row.tvl_usd)],
+      ['Base multiple (' + (row.category || 'Other') + ')', mult(row.base_multiple)],
       ['Seven-day growth', pct(row.change_7d)],
       ['Age with no token', age(row.age_days)],
       ['Chains', String(row.chains ? row.chains.length : 0)],
